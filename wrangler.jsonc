@@ -1,0 +1,34 @@
+{
+  // Tá Podendo?: um Worker que serve o app (dist/) e a API (/api/*), com cron para os lembretes.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ta-podendo",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Só /api/* passa pelo Worker; o resto é arquivo estático (não conta no limite de requisições).
+    "run_worker_first": ["/api/*"]
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ta-podendo",
+      // Preenchido por `wrangler d1 create ta-podendo` (veja o README).
+      "database_id": "8b783cbf-cf5f-4df3-b551-e37370c1615b",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // A cada minuto: lembretes, "sem resposta" e limpeza do que passou de 24h.
+  "triggers": { "crons": ["* * * * *"] },
+
+  "vars": {
+    "CONTATO_PUSH": "https://github.com/enzoblousa/ta-podendo"
+  }
+  // Secret (não fica aqui): VAPID_PRIVATE_JWK. Veja `npm run vapid`.
+}

@@ -1,0 +1,874 @@
+/*
+ * Tá Podendo? A porta do escritório.
+ * Parede clara, porta azul-ardósia, maçaneta de latão. A plaquinha é o único elemento ousado.
+ */
+
+:root {
+  color-scheme: light;
+  --fundo: #e6eaec; /* parede */
+  --painel: #d8dfe3; /* almofada rebaixada da porta */
+  --linha: #b3c0c8; /* friso da almofada */
+  --tinta: #17242c;
+  --tinta-suave: #4b5c66;
+  --porta: #2e4757;
+  --sobre-porta: #eef2f4;
+  --porta-funda: #2e4757; /* fundo do alerta */
+  --papel: #fbfcfc; /* a plaquinha */
+  --latao: #b8901f;
+  --latao-texto: #7a5c08;
+  --livre: #2f7a57;
+  --ocupado: #b4443a;
+  --sobre-cor: #ffffff;
+  --foco: #b8901f;
+  --brilho: color-mix(in srgb, white 45%, transparent);
+
+  --fonte: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  /* Escala 1.25 a partir de 17px. */
+  --t-1: 0.8125rem;
+  --t0: 1.0625rem;
+  --t1: 1.3125rem;
+  --t2: 1.625rem;
+  --t3: 2.0625rem;
+  --t4: 2.5625rem;
+
+  --raio: 14px;
+  --margem: 20px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --fundo: #162127;
+    --painel: #1f2e36;
+    --linha: #3a4f5b;
+    --tinta: #e3e9ec;
+    --tinta-suave: #9fb0ba;
+    --porta: #a9c3d3;
+    --sobre-porta: #142028;
+    --porta-funda: #20384a;
+    --papel: #f1f4f5;
+    --latao: #d2a933;
+    --latao-texto: #e2bf5c;
+    --livre: #3f9a70;
+    --ocupado: #c9564b;
+    --foco: #d2a933;
+    --brilho: color-mix(in srgb, white 8%, transparent);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--fundo);
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--fundo);
+  color: var(--tinta);
+  font-family: var(--fonte);
+  font-size: var(--t0);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+p,
+ol,
+ul {
+  margin: 0;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ página */
+
+.pagina {
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 28px) calc(env(safe-area-inset-right) + var(--margem))
+    calc(env(safe-area-inset-bottom) + 32px) calc(env(safe-area-inset-left) + var(--margem));
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pagina--centro {
+  min-height: 100dvh;
+  align-items: center;
+  justify-content: center;
+}
+
+.titulo {
+  font-size: var(--t3);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.subtitulo {
+  font-size: var(--t1);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.texto {
+  color: var(--tinta-suave);
+  max-width: 34ch;
+  text-wrap: pretty;
+}
+
+.texto--pequeno {
+  font-size: var(--t-1);
+  max-width: 44ch;
+}
+
+.erro {
+  color: var(--ocupado);
+  font-weight: 700;
+  font-size: var(--t-1);
+}
+
+.ilustracao {
+  width: 72px;
+  height: 72px;
+  color: var(--porta);
+}
+
+.ilustracao--grande {
+  width: 104px;
+  height: 104px;
+}
+
+.ilustracao--pulso {
+  animation: pulso 1.4s ease-in-out infinite;
+}
+
+@keyframes pulso {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ------------------------------------------------------------------ formulários */
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.campo__rotulo {
+  font-size: var(--t-1);
+  font-weight: 700;
+  color: var(--tinta-suave);
+}
+
+.campo__entrada {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--papel);
+  color: #17242c;
+  font-size: var(--t0); /* 17px: o iPhone não dá zoom no campo */
+}
+
+.campo__entrada::placeholder {
+  color: #7d8c95;
+}
+
+.campo__entrada:focus-visible {
+  outline: none;
+  border-color: var(--foco);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--foco) 35%, transparent);
+}
+
+.campo__entrada--texto {
+  resize: none;
+  line-height: 1.4;
+}
+
+.campo--no-escuro .campo__rotulo {
+  color: color-mix(in srgb, var(--sobre-cor) 80%, transparent);
+}
+
+/* ------------------------------------------------------------------ botões */
+
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--raio);
+  background: transparent;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 80ms ease, filter 120ms ease;
+}
+
+.botao:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.94);
+}
+
+.botao:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.botao--principal {
+  background: var(--porta);
+  color: var(--sobre-porta);
+}
+
+.botao--secundario {
+  box-shadow: inset 0 0 0 1.5px var(--porta);
+  color: var(--porta);
+}
+
+.botao--discreto {
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--tinta-suave);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 400;
+}
+
+.botao--urgente,
+.botao--ocupado {
+  background: var(--ocupado);
+  color: var(--sobre-cor);
+}
+
+.botao--livre {
+  background: var(--livre);
+  color: var(--sobre-cor);
+}
+
+.botao--espera {
+  background: var(--latao);
+  color: #17242c;
+}
+
+.botao--no-escuro {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--sobre-cor) 45%, transparent);
+  color: var(--sobre-cor);
+}
+
+.acoes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ------------------------------------------------------------------ motivos: almofadas da porta */
+
+.motivos {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.motivos__item--largo {
+  grid-column: 1 / -1;
+}
+
+.almofada {
+  width: 100%;
+  height: 100%;
+  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 18px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--painel);
+  color: var(--porta);
+  text-align: left;
+  cursor: pointer;
+  /* O friso interno é o que faz o botão parecer uma almofada de porta. */
+  outline: 1.5px solid var(--linha);
+  outline-offset: -8px;
+  box-shadow:
+    inset 0 2px 0 var(--brilho),
+    inset 0 -2px 0 color-mix(in srgb, #17242c 10%, transparent);
+  touch-action: manipulation;
+}
+
+.almofada:active {
+  filter: brightness(0.95);
+}
+
+.almofada:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: -3px;
+}
+
+.almofada__desenho {
+  width: 52px;
+  height: 52px;
+}
+
+.almofada__titulo {
+  font-size: var(--t0);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--tinta);
+}
+
+.almofada--larga {
+  min-height: 92px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+}
+
+.almofada--urgente {
+  color: var(--ocupado);
+  outline-color: color-mix(in srgb, var(--ocupado) 55%, transparent);
+}
+
+.almofada--urgente .almofada__titulo {
+  color: var(--ocupado);
+  font-size: var(--t1);
+}
+
+/* ------------------------------------------------------------------ a plaquinha */
+
+.placa {
+  --atras: var(--fundo);
+  position: relative;
+  width: 100%;
+  max-width: 20rem;
+  margin: 0 auto;
+  padding: 84px 24px 28px;
+  border-radius: 56px 56px 22px 22px;
+  background: var(--papel);
+  color: #17242c;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  transform-origin: 50% 38px;
+}
+
+/* O furo da maçaneta: mostra o que está atrás. */
+.placa::before {
+  content: "";
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  width: 36px;
+  height: 36px;
+  margin-left: -18px;
+  border-radius: 50%;
+  background: var(--atras);
+  box-shadow: inset 0 2px 3px color-mix(in srgb, #17242c 25%, transparent);
+}
+
+.placa--porta {
+  background: var(--porta);
+  color: var(--sobre-porta);
+}
+
+.placa--livre {
+  background: var(--livre);
+  color: var(--sobre-cor);
+}
+
+.placa--ocupado {
+  background: var(--ocupado);
+  color: var(--sobre-cor);
+}
+
+.placa--espera {
+  background: var(--latao);
+  color: #17242c;
+}
+
+.placa--urgente {
+  color: var(--ocupado);
+}
+
+.placa--neutro {
+  color: #17242c;
+}
+
+.placa--balanca {
+  animation: balanca 1.15s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+
+@keyframes balanca {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) rotate(-10deg);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(0) rotate(6deg);
+  }
+  55% {
+    transform: rotate(-3deg);
+  }
+  78% {
+    transform: rotate(1.2deg);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+
+.placa__desenho {
+  width: 64px;
+  height: 64px;
+}
+
+.placa__desenho--grande {
+  width: 96px;
+  height: 96px;
+}
+
+.placa__titulo {
+  font-size: var(--t2);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.placa__titulo--grande {
+  font-size: var(--t3);
+}
+
+.placa--neutro .placa__titulo,
+.placa--urgente .placa__titulo {
+  color: #17242c;
+}
+
+.placa__texto {
+  max-width: 26ch;
+  opacity: 0.85;
+}
+
+.placa__citacao {
+  max-width: 24ch;
+  font-size: var(--t1);
+  line-height: 1.3;
+  color: #17242c;
+}
+
+.placa__citacao::before {
+  content: "“";
+}
+
+.placa__citacao::after {
+  content: "”";
+}
+
+.placa__quem {
+  font-size: var(--t-1);
+  color: #4b5c66;
+}
+
+/* ------------------------------------------------------------------ família: compor e acompanhar */
+
+.compor,
+.acompanhamento {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.linha-do-tempo {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  position: relative;
+}
+
+.linha-do-tempo::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: calc(100% / 6);
+  right: calc(100% / 6);
+  height: 2px;
+  background: var(--linha);
+}
+
+.linha-do-tempo__passo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-top: 24px;
+  font-size: var(--t-1);
+  color: var(--tinta-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.linha-do-tempo__passo::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--fundo);
+  box-shadow: inset 0 0 0 2px var(--linha);
+}
+
+.linha-do-tempo__passo--feito {
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+.linha-do-tempo__passo--feito::before {
+  background: var(--porta);
+  box-shadow: none;
+}
+
+/* ------------------------------------------------------------------ avisos */
+
+.aviso {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: var(--raio);
+  background: var(--painel);
+}
+
+.aviso--alerta {
+  box-shadow: inset 0 0 0 1.5px var(--ocupado);
+}
+
+.aviso__nota {
+  font-size: var(--t-1);
+  color: var(--tinta-suave);
+}
+
+.passos {
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.passos__botao {
+  display: flex;
+  width: 100%;
+  margin: 10px 0 4px;
+}
+
+.passos li::marker {
+  font-weight: 800;
+  color: var(--latao-texto);
+}
+
+/* ------------------------------------------------------------------ dono */
+
+.vazio {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px 0 8px;
+}
+
+.pendentes {
+  list-style: none;
+  padding: 0;
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pendente {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--raio);
+  background: var(--porta);
+  color: var(--sobre-porta);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pendente--urgente {
+  background: var(--ocupado);
+  color: var(--sobre-cor);
+}
+
+.pendente__desenho {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.pendente__meio {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.pendente__motivo {
+  font-weight: 700;
+}
+
+.pendente__quem {
+  font-size: var(--t-1);
+  opacity: 0.8;
+}
+
+.pendente__acao {
+  font-size: var(--t-1);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.convite {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+/* ------------------------------------------------------------------ alerta em tela cheia */
+
+.alerta {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + var(--margem))
+    calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + var(--margem));
+  background: var(--porta-funda);
+  color: var(--sobre-cor);
+}
+
+.alerta--urgente {
+  background: var(--ocupado);
+}
+
+/* No fundo vermelho do urgente, "ocupado" vira papel para não sumir. */
+.alerta--urgente .botao--ocupado {
+  background: var(--papel);
+  color: var(--ocupado);
+}
+
+.alerta__topo {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.alerta__topo .botao {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: var(--t-1);
+}
+
+.alerta__placa {
+  --atras: var(--porta-funda);
+}
+
+.alerta--urgente .alerta__placa {
+  --atras: var(--ocupado);
+}
+
+.alerta__respostas {
+  width: 100%;
+  max-width: 26rem;
+  margin: auto auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.grade-respostas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.grade-respostas .botao {
+  min-height: 68px;
+  font-size: var(--t0);
+}
+
+.alerta__encerrada {
+  max-width: 26rem;
+  margin: 0 auto;
+  text-align: center;
+  font-size: var(--t1);
+}
+
+.erro--no-escuro {
+  color: var(--sobre-cor);
+  text-align: center;
+}
+
+/* ------------------------------------------------------------------ histórico */
+
+.historico {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.historico__lista {
+  list-style: none;
+  padding: 0;
+}
+
+.historico__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--linha);
+}
+
+.historico__item:last-child {
+  border-bottom: 0;
+}
+
+.historico__desenho {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: var(--tinta-suave);
+}
+
+.historico__meio {
+  flex: 1;
+  min-width: 0;
+}
+
+.historico__motivo {
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.historico__quando {
+  font-size: var(--t-1);
+  color: var(--tinta-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.selo {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: var(--t-1);
+  font-weight: 700;
+  background: var(--painel);
+  color: var(--tinta-suave);
+}
+
+.selo--livre {
+  background: color-mix(in srgb, var(--livre) 16%, transparent);
+  color: var(--livre);
+}
+
+.selo--ocupado {
+  background: color-mix(in srgb, var(--ocupado) 14%, transparent);
+  color: var(--ocupado);
+}
+
+.selo--espera {
+  background: color-mix(in srgb, var(--latao) 22%, transparent);
+  color: var(--latao-texto);
+}
+
+.selo--porta {
+  background: color-mix(in srgb, var(--porta) 14%, transparent);
+  color: var(--porta);
+}
+
+/* ------------------------------------------------------------------ rodapé */
+
+.rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  padding-top: 16px;
+  font-size: var(--t-1);
+  color: var(--tinta-suave);
+}
+
+.rodape p {
+  flex-basis: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .placa--balanca,
+  .ilustracao--pulso {
+    animation: none;
+  }
+  .botao {
+    transition: none;
+  }
+}
