@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { STATUS_ABERTOS, type Chamada } from "../../functions/src/dominio";
+import { STATUS_ABERTOS, type Chamada } from "../../shared/dominio";
 import type { Sessao } from "../App";
 import { Alerta } from "../components/Alerta";
 import { AvisoNotificacoes } from "../components/AvisoNotificacoes";
@@ -56,7 +56,7 @@ function tocarCampainha() {
 
 export function TelaDono({ sessao }: { sessao: Sessao }) {
   const { id, nomeDono } = sessao;
-  const { chamadas, erro } = useChamadas(id.familia);
+  const { chamadas, erro, atualizar } = useChamadas(id);
   const agora = useRelogio();
   const [pedida, setPedida, limparPedida] = useChamadaPedida();
   const conhecidas = useRef<Set<string> | null>(null);
@@ -81,8 +81,8 @@ export function TelaDono({ sessao }: { sessao: Sessao }) {
 
   // Abriu o alerta: avisa quem chamou que você viu.
   useEffect(() => {
-    if (alerta?.status === "pendente") api.marcarVista(id, alerta.id).catch(() => undefined);
-  }, [alerta?.id, alerta?.status, id]);
+    if (alerta?.status === "pendente") api.marcarVista(id, alerta.id).then(atualizar, () => undefined);
+  }, [alerta?.id, alerta?.status, id, atualizar]);
 
   // Número no ícone do app.
   useEffect(() => {
@@ -96,7 +96,10 @@ export function TelaDono({ sessao }: { sessao: Sessao }) {
       <Alerta
         chamada={alerta}
         agora={agora}
-        onResponder={(tipo, texto) => api.responder(id, alerta.id, tipo, texto)}
+        onResponder={async (tipo, texto) => {
+          await api.responder(id, alerta.id, tipo, texto);
+          await atualizar();
+        }}
         onFechar={limparPedida}
       />
     );

@@ -6,7 +6,7 @@ import {
   primeiroLembreteEm,
   proximoPasso,
   type Chamada,
-} from "../src/dominio.js";
+} from "./dominio";
 
 const MIN = 60_000;
 const T0 = 1_800_000_000_000;

@@ -14,6 +14,6 @@
     "allowImportingTsExtensions": false,
     "types": ["vite/client", "vite-plugin-pwa/client"]
   },
-  "include": ["src", "functions/src/dominio.ts"],
+  "include": ["src", "shared/dominio.ts"],
   "exclude": ["src/sw.ts", "src/**/*.test.ts"]
 }

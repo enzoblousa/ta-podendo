@@ -9,32 +9,31 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:api": "wrangler d1 migrations apply ta-podendo --local && wrangler dev --port 8787",
     "build": "tsc -b && vite build",
-    "preview": "vite preview",
+    "preview": "npm run build && wrangler dev --port 8787",
     "lint": "eslint .",
-    "typecheck": "tsc -b && npm --prefix functions run typecheck",
-    "test": "vitest run --project unit && npm --prefix functions test",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-ta-podendo \"vitest run --project rules\"",
-    "emuladores": "firebase emulators:start --project demo-ta-podendo",
-    "codigos": "node scripts/codigos.mjs"
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "deploy": "npm run build && wrangler d1 migrations apply ta-podendo --remote && wrangler deploy",
+    "codigos": "node scripts/codigos.mjs",
+    "vapid": "node scripts/vapid.mjs"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible-next": "^5.3.0",
-    "firebase": "^13.4.0",
+    "@pushforge/builder": "^2.0.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
     "@eslint/js": "^10.0.1",
-    "@firebase/rules-unit-testing": "^6.0.0",
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "firebase-admin": "^14.5.1",
-    "firebase-tools": "^15.37.0",
     "globals": "^17.14.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
@@ -42,6 +41,11 @@
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
     "workbox-precaching": "^7.4.1",
-    "workbox-routing": "^7.4.1"
+    "workbox-routing": "^7.4.1",
+    "wrangler": "^4.169.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261127.1": true
   }
 }

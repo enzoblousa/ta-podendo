@@ -1,39 +1,62 @@
-import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, where } from "firebase/firestore";
-import { useEffect, useState } from "react";
-import { HISTORICO_MS, type Chamada } from "../../functions/src/dominio";
-import { db } from "./firebase";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { STATUS_ABERTOS, type Chamada } from "../../shared/dominio";
+import { api, ErroApi } from "./api";
+import type { Identidade } from "./identidade";
 
-/** Chamadas das últimas 24h, mais recentes primeiro, ao vivo. */
-export function useChamadas(familia: string) {
+/** Com alguma chamada aberta, atualiza rápido; sem nada acontecendo, devagar. */
+const RAPIDO_MS = 3_000;
+const DEVAGAR_MS = 15_000;
+
+/**
+ * Chamadas das últimas 24h, mais recentes primeiro.
+ * Consulta a API enquanto a tela está visível, e de novo assim que o app volta para a frente.
+ */
+export function useChamadas(id: Identidade) {
   const [chamadas, setChamadas] = useState<Chamada[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const atualizarAgora = useRef<() => Promise<void>>(async () => undefined);
 
   useEffect(() => {
-    const desde = Date.now() - HISTORICO_MS;
-    const q = query(
-      collection(db, "familias", familia, "chamadas"),
-      where("criadaEm", ">=", desde),
-      orderBy("criadaEm", "desc"),
-      limit(50),
-    );
-    return onSnapshot(
-      q,
-      (snap) => {
+    let vivo = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let abertas = false;
+
+    const ciclo = async () => {
+      clearTimeout(timer);
+      if (!vivo || document.visibilityState !== "visible") return;
+      try {
+        const { chamadas: lista } = await api.chamadas(id);
+        if (!vivo) return;
+        setChamadas(lista);
         setErro(null);
-        // O TTL do Firestore pode demorar para apagar: filtra de novo aqui.
-        const limite = Date.now() - HISTORICO_MS;
-        setChamadas(snap.docs.map((d) => ({ ...(d.data() as Chamada), id: d.id })).filter((c) => c.criadaEm >= limite));
-      },
-      () => setErro("Não deu para carregar as chamadas. Confira a internet."),
-    );
-  }, [familia]);
+        abertas = lista.some((c) => STATUS_ABERTOS.includes(c.status));
+      } catch (e) {
+        if (!vivo) return;
+        setErro(e instanceof ErroApi ? e.message : "Não deu para carregar as chamadas. Confira a internet.");
+      }
+      clearTimeout(timer);
+      timer = setTimeout(ciclo, abertas ? RAPIDO_MS : DEVAGAR_MS);
+    };
 
-  return { chamadas, erro };
-}
+    const aoVoltar = () => {
+      if (document.visibilityState === "visible") ciclo();
+    };
+    atualizarAgora.current = ciclo;
+    ciclo();
+    document.addEventListener("visibilitychange", aoVoltar);
+    window.addEventListener("focus", aoVoltar);
+    return () => {
+      vivo = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", aoVoltar);
+      window.removeEventListener("focus", aoVoltar);
+    };
+  }, [id]);
 
-export async function nomeDoDono(familia: string): Promise<string | null> {
-  const snap = await getDoc(doc(db, "familias", familia));
-  return snap.exists() ? String(snap.get("nomeDono")) : null;
+  /** Atualiza já, sem esperar a próxima consulta (depois de chamar, responder ou cancelar). */
+  const atualizar = useCallback(() => atualizarAgora.current(), []);
+
+  return { chamadas, erro, atualizar };
 }
 
 /** Re-renderiza a cada 30s, para "há 2 min" ficar certo. */

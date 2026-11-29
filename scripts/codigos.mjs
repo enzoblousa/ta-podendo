@@ -1,108 +1,100 @@
 #!/usr/bin/env node
 /**
- * Cria e troca os códigos de acesso do Tá Podendo?.
+ * Cria e troca os códigos de acesso do Tá Podendo? no D1.
  *
- *   npm run codigos -- criar --nome Enzo --url https://SEU-PROJETO.web.app
- *   npm run codigos -- trocar-familia --familia CODIGO_ATUAL --url https://SEU-PROJETO.web.app
- *   npm run codigos -- trocar-dono --familia CODIGO --url https://SEU-PROJETO.web.app
+ *   npm run codigos -- criar --nome Enzo --url https://ta-podendo.SEU-USUARIO.workers.dev
+ *   npm run codigos -- trocar-familia --familia CODIGO_ATUAL --url …
+ *   npm run codigos -- trocar-dono --familia CODIGO --url …
  *
- * Credenciais: usa as Application Default Credentials do Google
- * (`gcloud auth application-default login` ou GOOGLE_APPLICATION_CREDENTIALS=arquivo.json).
- * Projeto: --projeto ID, ou o padrão do .firebaserc.
- * Para testar nos emuladores: FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npm run codigos -- criar ...
+ * Por padrão mexe no banco de produção (--remote). Use --local para o banco do `wrangler dev`.
  */
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
     nome: { type: "string" },
     familia: { type: "string" },
-    url: { type: "string", default: "https://SEU-PROJETO.web.app" },
-    projeto: { type: "string" },
+    url: { type: "string", default: "http://localhost:5173" },
+    local: { type: "boolean", default: false },
   },
 });
 
-const comando = positionals[0];
+const CODIGO = /^[A-Za-z0-9_-]{16,64}$/;
 const codigo = () => randomBytes(16).toString("base64url");
+const texto = (v) => `'${String(v).replace(/'/g, "''")}'`;
 
-function projetoPadrao() {
-  try {
-    return JSON.parse(readFileSync(new URL("../.firebaserc", import.meta.url), "utf8")).projects.default;
-  } catch {
-    return undefined;
-  }
+function sql(comando) {
+  const saida = execFileSync(
+    "npx",
+    ["wrangler", "d1", "execute", "ta-podendo", values.local ? "--local" : "--remote", "--json", "--command", comando],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+  );
+  return JSON.parse(saida).flatMap((r) => r.results ?? []);
 }
-
-const projectId = values.projeto ?? process.env.GCLOUD_PROJECT ?? projetoPadrao();
-if (!projectId || projectId === "SEU-PROJETO-ID") {
-  console.error("Defina o projeto com --projeto ID ou no .firebaserc.");
-  process.exit(1);
-}
-initializeApp({ projectId });
-const db = getFirestore();
 
 const base = values.url.replace(/\/$/, "");
-const links = (familia, dono) => {
+function links(familia, dono) {
   console.log(`\nLink da família (mande para todo mundo):\n  ${base}/?f=${familia}`);
   if (dono) console.log(`\nSeu link de dono (só no seu celular, não compartilhe):\n  ${base}/?f=${familia}&d=${dono}`);
   console.log("");
+}
+
+function exigirFamilia() {
+  if (!values.familia || !CODIGO.test(values.familia)) throw new Error("Informe --familia CODIGO.");
+  const [linha] = sql(`SELECT codigo, nome_dono, codigo_dono FROM familias WHERE codigo = ${texto(values.familia)}`);
+  if (!linha) throw new Error(`Família ${values.familia} não existe.`);
+  return linha;
+}
+
+const comandos = {
+  criar() {
+    if (!values.nome) throw new Error("Informe --nome (o nome que a família vai ver, ex.: Enzo).");
+    const familia = codigo();
+    const dono = codigo();
+    sql(
+      `INSERT INTO familias (codigo, nome_dono, codigo_dono, criada_em) VALUES (${texto(familia)}, ${texto(values.nome)}, ${texto(dono)}, ${Date.now()})`,
+    );
+    console.log(`Família criada para ${values.nome}.`);
+    links(familia, dono);
+  },
+
+  /** Novo código da família. Todo mundo, você inclusive, precisa abrir o link novo. */
+  "trocar-familia"() {
+    const antiga = exigirFamilia();
+    const nova = codigo();
+    sql(
+      `INSERT INTO familias (codigo, nome_dono, codigo_dono, criada_em) VALUES (${texto(nova)}, ${texto(antiga.nome_dono)}, ${texto(antiga.codigo_dono)}, ${Date.now()});
+       DELETE FROM chamadas WHERE familia = ${texto(antiga.codigo)};
+       DELETE FROM dispositivos WHERE familia = ${texto(antiga.codigo)};
+       DELETE FROM familias WHERE codigo = ${texto(antiga.codigo)};`,
+    );
+    console.log("Código da família trocado. O link antigo parou de funcionar e o histórico foi apagado.");
+    links(nova, antiga.codigo_dono);
+  },
+
+  /** Novo código de dono. Os aparelhos de dono antigos deixam de receber chamadas. */
+  "trocar-dono"() {
+    const familia = exigirFamilia();
+    const dono = codigo();
+    sql(
+      `UPDATE familias SET codigo_dono = ${texto(dono)} WHERE codigo = ${texto(familia.codigo)};
+       DELETE FROM dispositivos WHERE familia = ${texto(familia.codigo)} AND papel = 'dono';`,
+    );
+    console.log("Código de dono trocado. Os aparelhos de dono antigos foram desconectados.");
+    links(familia.codigo, dono);
+  },
 };
 
-async function exigirFamilia(familia) {
-  if (!familia) throw new Error("Informe --familia CODIGO.");
-  const snap = await db.collection("familias").doc(familia).get();
-  if (!snap.exists) throw new Error(`Família ${familia} não existe.`);
-  return snap;
-}
-
-async function criar() {
-  if (!values.nome) throw new Error("Informe --nome (o nome que a família vai ver, ex.: Enzo).");
-  const familia = codigo();
-  const dono = codigo();
-  await db.collection("familias").doc(familia).set({ nomeDono: values.nome });
-  await db.collection("segredos").doc(familia).set({ codigoDono: dono });
-  console.log(`Família criada para ${values.nome}.`);
-  links(familia, dono);
-}
-
-/** Novo código da família. Todo mundo, você inclusive, precisa abrir o link novo. */
-async function trocarFamilia() {
-  const antiga = await exigirFamilia(values.familia);
-  const segredo = await db.collection("segredos").doc(values.familia).get();
-  const familia = codigo();
-  await db.collection("familias").doc(familia).set(antiga.data());
-  await db.collection("segredos").doc(familia).set(segredo.data() ?? { codigoDono: codigo() });
-  await db.recursiveDelete(antiga.ref);
-  await db.collection("segredos").doc(values.familia).delete();
-  console.log("Código da família trocado. O link antigo parou de funcionar e o histórico foi apagado.");
-  links(familia, segredo.get("codigoDono"));
-}
-
-/** Novo código de dono. Os aparelhos de dono antigos deixam de receber chamadas. */
-async function trocarDono() {
-  const familiaSnap = await exigirFamilia(values.familia);
-  const dono = codigo();
-  await db.collection("segredos").doc(values.familia).set({ codigoDono: dono });
-  const antigos = await familiaSnap.ref.collection("dispositivos").where("papel", "==", "dono").get();
-  await Promise.all(antigos.docs.map((d) => d.ref.delete()));
-  console.log(`Código de dono trocado. ${antigos.size} aparelho(s) de dono desconectado(s).`);
-  links(values.familia, dono);
-}
-
-const comandos = { criar, "trocar-familia": trocarFamilia, "trocar-dono": trocarDono };
-
-if (!comandos[comando]) {
+const comando = comandos[positionals[0]];
+if (!comando) {
   console.error("Uso: npm run codigos -- <criar | trocar-familia | trocar-dono> [opções]\nVeja o topo de scripts/codigos.mjs.");
   process.exit(1);
 }
-
 try {
-  await comandos[comando]();
+  comando();
 } catch (erro) {
   console.error(erro instanceof Error ? erro.message : erro);
   process.exit(1);

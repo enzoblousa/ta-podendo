@@ -1,4 +1,4 @@
-import { MOTIVOS, RESPOSTAS, type Chamada, type TipoResposta } from "../../functions/src/dominio";
+import { MOTIVOS, RESPOSTAS, type Chamada, type TipoResposta } from "../../shared/dominio";
 import type { Tom } from "../components/Placa";
 
 export function tomDaResposta(tipo: TipoResposta): Tom {

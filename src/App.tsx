@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { api, mensagemDeErro } from "./lib/api";
-import { nomeDoDono } from "./lib/dados";
+import { api, ErroApi, mensagemDeErro } from "./lib/api";
 import { carregarIdentidade, salvarIdentidade, sair, type Identidade } from "./lib/identidade";
-import { registrarToken } from "./lib/push";
+import { registrarPush } from "./lib/push";
 import { BoasVindas } from "./telas/BoasVindas";
 import { Carregando } from "./telas/Carregando";
 import { Entrada } from "./telas/Entrada";
@@ -53,12 +52,19 @@ function Conectar({
     let ativo = true;
     (async () => {
       try {
-        const nomeDono = await nomeDoDono(id.familia);
-        if (!ativo) return;
-        if (!nomeDono) {
-          setEstado({ tipo: "link-invalido", mensagem: "Esse link não abre nenhuma família. Peça o link de novo." });
+        let nomeDono: string;
+        try {
+          nomeDono = (await api.familia(id.familia)).nomeDono;
+        } catch (erro) {
+          if (!ativo) return;
+          const invalido = erro instanceof ErroApi && erro.status === 404;
+          setEstado({
+            tipo: "link-invalido",
+            mensagem: invalido ? "Esse link não abre nenhuma família. Peça o link de novo." : mensagemDeErro(erro),
+          });
           return;
         }
+        if (!ativo) return;
         if (!id.dono && !id.nome) {
           setEstado({ tipo: "precisa-nome", nomeDono });
           return;
@@ -66,7 +72,7 @@ function Conectar({
         const r = await api.entrar(id, id.nome ?? undefined);
         if (!ativo) return;
         setEstado({ tipo: "pronto", sessao: { id, papel: r.papel, nomeDono: r.nomeDono } });
-        registrarToken(id).catch(() => undefined);
+        registrarPush(id).catch(() => undefined);
       } catch (erro) {
         if (ativo) setEstado({ tipo: "link-invalido", mensagem: mensagemDeErro(erro) });
       }

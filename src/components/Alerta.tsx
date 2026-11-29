@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LIMITE_TEXTO, RESPOSTAS, STATUS_ABERTOS, type Chamada, type TipoResposta } from "../../functions/src/dominio";
+import { LIMITE_TEXTO, RESPOSTAS, STATUS_ABERTOS, type Chamada, type TipoResposta } from "../../shared/dominio";
 import { mensagemDeErro } from "../lib/api";
 import { desfecho, tituloDoMotivo } from "../lib/apresentacao";
 import { haQuanto } from "../lib/tempo";

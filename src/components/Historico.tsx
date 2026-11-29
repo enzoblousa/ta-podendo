@@ -1,4 +1,4 @@
-import type { Chamada } from "../../functions/src/dominio";
+import type { Chamada } from "../../shared/dominio";
 import { desfecho, tituloDoMotivo } from "../lib/apresentacao";
 import { hora } from "../lib/tempo";
 import { Ilustracao } from "./Ilustracao";

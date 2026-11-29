@@ -1,4 +1,4 @@
-import type { Motivo } from "../../functions/src/dominio";
+import type { Motivo } from "../../shared/dominio";
 
 /*
  * Desenhos em traço fino, um por motivo. Tudo em currentColor: a cor vem de quem usa.

@@ -1,6 +1,6 @@
 /**
- * Domínio compartilhado entre o app (src/) e as Cloud Functions.
- * Nada aqui pode depender de Firebase: são só tipos, constantes e regras puras.
+ * Domínio compartilhado entre o app (src/) e o Worker (worker/).
+ * Nada aqui depende de plataforma: são só tipos, constantes e regras puras.
  */
 
 export const MOTIVOS = {
@@ -36,20 +36,28 @@ export type StatusChamada =
 
 export const STATUS_ABERTOS: StatusChamada[] = ["pendente", "vista"];
 
+/** Chamada como o app recebe da API. */
 export interface Chamada {
   id: string;
   deNome: string;
-  deDispositivo: string;
+  /** true quando foi este aparelho que chamou. O id do aparelho nunca sai do servidor. */
+  minha: boolean;
   motivo: Motivo;
   texto: string | null;
   status: StatusChamada;
   resposta: { tipo: TipoResposta; texto: string | null } | null;
   lembretesEnviados: number;
-  /** Datas em milissegundos (epoch). No Firestore ficam como Timestamp. */
+  /** Datas em milissegundos (epoch). */
   criadaEm: number;
   vistaEm: number | null;
   respondidaEm: number | null;
   proximoLembreteEm: number | null;
+}
+
+/** Chamada como fica guardada no servidor. */
+export interface ChamadaGuardada extends Omit<Chamada, "minha"> {
+  familia: string;
+  deDispositivo: string;
 }
 
 export const LIMITE_TEXTO = 140;

@@ -2,9 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    projects: [
-      { test: { name: "unit", include: ["src/**/*.test.ts"], environment: "node" } },
-      { test: { name: "rules", include: ["tests/rules/**/*.test.ts"], environment: "node", testTimeout: 15000 } },
-    ],
+    include: ["src/**/*.test.ts", "shared/**/*.test.ts", "worker/test/**/*.test.ts"],
+    environment: "node",
   },
 });

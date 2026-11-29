@@ -7,7 +7,7 @@ import {
   STATUS_ABERTOS,
   type Chamada,
   type Motivo,
-} from "../../functions/src/dominio";
+} from "../../shared/dominio";
 import type { Sessao } from "../App";
 import { AvisoNotificacoes } from "../components/AvisoNotificacoes";
 import { Historico } from "../components/Historico";
@@ -34,12 +34,12 @@ export function TelaFamilia({
   onSair: () => void;
 }) {
   const { id, nomeDono } = sessao;
-  const { chamadas, erro } = useChamadas(id.familia);
+  const { chamadas, erro, atualizar } = useChamadas(id);
   const agora = useRelogio();
   const [escolhido, setEscolhido] = useState<Motivo | null>(null);
   const [dispensada, setDispensada] = useState<string | null>(null);
 
-  const minha = chamadas?.find((c) => c.deDispositivo === id.dispositivo && c.status !== "substituida");
+  const minha = chamadas?.find((c) => c.minha && c.status !== "substituida");
   const acompanhar =
     minha &&
     minha.id !== dispensada &&
@@ -56,7 +56,10 @@ export function TelaFamilia({
         <Acompanhamento
           chamada={acompanhar}
           nomeDono={nomeDono}
-          onCancelar={() => api.cancelar(id, acompanhar.id)}
+          onCancelar={async () => {
+            await api.cancelar(id, acompanhar.id);
+            await atualizar();
+          }}
           onFechar={() => setDispensada(acompanhar.id)}
         />
       ) : escolhido ? (
@@ -66,6 +69,7 @@ export function TelaFamilia({
           onVoltar={() => setEscolhido(null)}
           onEnviar={async (texto) => {
             await api.chamar(id, escolhido, texto);
+            await atualizar();
             setEscolhido(null);
           }}
         />
@@ -95,7 +99,7 @@ export function TelaFamilia({
           {erro}
         </p>
       )}
-      {chamadas && <Historico chamadas={chamadas.filter((c) => c.deDispositivo === id.dispositivo)} mostrarQuem={false} />}
+      {chamadas && <Historico chamadas={chamadas.filter((c) => c.minha)} mostrarQuem={false} />}
 
       <footer className="rodape">
         <p>Você entrou como {id.nome}.</p>

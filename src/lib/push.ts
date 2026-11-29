@@ -1,10 +1,10 @@
-import { getMessaging, getToken, isSupported } from "firebase/messaging";
 import { api } from "./api";
-import { app, VAPID_KEY } from "./firebase";
 import type { Identidade } from "./identidade";
 
-export const ehIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const CHAVE_PUBLICA: string | undefined = import.meta.env.VITE_VAPID_PUBLIC_KEY || undefined;
+
+export const ehIphone =
+  /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
 export const estaInstalado =
   window.matchMedia("(display-mode: standalone)").matches ||
@@ -19,7 +19,7 @@ export type EstadoPush =
 
 export async function estadoPush(): Promise<EstadoPush> {
   if (ehIphone && !estaInstalado) return "precisa-instalar";
-  if (!("Notification" in window) || !("serviceWorker" in navigator) || !(await isSupported())) {
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window) || !CHAVE_PUBLICA) {
     return "sem-suporte";
   }
   if (Notification.permission === "denied") return "negado";
@@ -27,18 +27,20 @@ export async function estadoPush(): Promise<EstadoPush> {
   return "perguntar";
 }
 
-/** Pede permissão (precisa vir de um toque) e registra o token no servidor. */
+/** Pede permissão (precisa vir de um toque) e registra a inscrição no servidor. */
 export async function ativarPush(id: Identidade): Promise<EstadoPush> {
   const permissao = await Notification.requestPermission();
   if (permissao !== "granted") return permissao === "denied" ? "negado" : "perguntar";
-  await registrarToken(id);
+  await registrarPush(id);
   return "ativo";
 }
 
-/** Atualiza o token a cada abertura: o FCM pode trocá-lo sem avisar. */
-export async function registrarToken(id: Identidade) {
-  if (!VAPID_KEY || Notification.permission !== "granted") return;
+/** Garante a inscrição e manda para o servidor a cada abertura: o navegador pode trocá-la sem avisar. */
+export async function registrarPush(id: Identidade) {
+  if (!CHAVE_PUBLICA || !("serviceWorker" in navigator) || Notification.permission !== "granted") return;
   const registro = await navigator.serviceWorker.ready;
-  const token = await getToken(getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: registro });
-  if (token) await api.salvarToken(id, token);
+  const inscricao =
+    (await registro.pushManager.getSubscription()) ??
+    (await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: CHAVE_PUBLICA }));
+  await api.salvarPush(id, inscricao.toJSON());
 }

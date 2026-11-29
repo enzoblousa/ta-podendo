@@ -13,14 +13,14 @@ Em home office, a família não tem como saber se você está numa reunião ou s
 ```mermaid
 sequenceDiagram
     participant F as Familiar (Android)
-    participant S as Firebase
+    participant W as Worker (Cloudflare)
     participant D as Você (iPhone)
-    F->>S: Bater na porta (motivo + texto opcional)
-    S-->>D: Push: "Mãe bateu na porta"
-    D->>S: Abre a chamada (Visto)
-    S-->>F: Acompanhamento: Visto
-    D->>S: Responde (Disponível, Ocupado, Daqui a 10/30 min ou mensagem)
-    S-->>F: Push: "Enzo respondeu"
+    F->>W: Bater na porta (motivo + texto opcional)
+    W-->>D: Push: "Mãe bateu na porta"
+    D->>W: Abre a chamada (Visto)
+    W-->>F: Acompanhamento: Visto
+    D->>W: Responde (Disponível, Ocupado, Daqui a 10/30 min ou mensagem)
+    W-->>F: Push: "Enzo respondeu"
 ```
 
 **Motivos:** Quero conversar, Passear com os cachorros, Comprar alguma coisa, Fazer um favor, Está disponível? e Urgente. Todos aceitam um texto curto opcional ("pão e leite").
@@ -42,42 +42,47 @@ sequenceDiagram
 
 ## Arquitetura
 
+Tudo roda no plano gratuito da Cloudflare, sem cartão.
+
 ```mermaid
 flowchart LR
-    subgraph Celulares
-        A[App React PWA<br/>service worker]
+    A[App React PWA<br/>service worker] -- arquivos estáticos --> W
+    A -- /api/* a cada 3–15 s<br/>com a tela visível --> W
+    subgraph Cloudflare [Cloudflare, plano gratuito]
+        W[Worker<br/>app + API + cron a cada minuto]
+        DB[(D1<br/>famílias, aparelhos, chamadas)]
     end
-    subgraph Firebase [Firebase, plano Blaze, southamerica-east1]
-        H[Hosting]
-        CF[Cloud Functions<br/>entrar, chamar, responder,<br/>marcarVista, cancelar, salvarToken]
-        L[Função agendada<br/>lembretes, a cada 1 min]
-        FS[(Firestore<br/>TTL de 24h)]
-        M[Cloud Messaging]
-    end
-    A -- carrega --> H
-    A -- lê ao vivo --> FS
-    A -- toda escrita --> CF
-    CF --> FS
-    L --> FS
-    CF -- push --> M
-    L -- push --> M
-    M -- web push --> A
+    W --> DB
+    W -- Web Push VAPID --> P[Serviços de push<br/>Apple / Google]
+    P --> A
 ```
 
-- **O app não escreve no Firestore.** Toda escrita passa pelas Cloud Functions, que conferem os códigos. As regras do Firestore só deixam ler as chamadas de quem sabe o código da família, porque o código faz parte do caminho (`familias/{codigo}/chamadas`). Os tokens de push e o código de dono não podem ser lidos por ninguém.
-- **O push é só "data".** O service worker (`src/sw.ts`) monta a notificação. No iPhone, isso é obrigatório: todo push precisa mostrar uma notificação.
-- **O domínio é compartilhado.** `functions/src/dominio.ts` tem os motivos, as respostas e as regras de lembrete, usados pelo app e pelas functions. A lógica de lembretes é pura e testada.
+- **Um Worker só** serve o app (os arquivos estáticos não contam no limite de requisições), a API em `/api/*` e o cron de cada minuto (lembretes, "sem resposta" e limpeza de 24h).
+- **D1** é o banco (SQLite). O esquema está em `migrations/`.
+- **Web Push padrão (VAPID)**, enviado direto para os serviços da Apple e do Google com a [`@pushforge/builder`](https://github.com/draphy/pushforge), que usa a WebCrypto. Sem Firebase, sem intermediário. O service worker (`src/sw.ts`) monta a notificação. No iPhone, todo push precisa mostrar uma.
+- **O app consulta a API** a cada 3 s quando tem chamada aberta, a cada 15 s quando não tem, e só com a tela visível. As notificações cobrem o resto.
+- **Segurança:** toda operação confere o código da família, e as de dono conferem o código de dono. A API nunca devolve o id do aparelho de ninguém, então só quem chamou pode cancelar.
+- **O domínio é compartilhado.** `shared/dominio.ts` tem os motivos, as respostas e as regras de lembrete, usados pelo app e pelo Worker.
 
 ```
 src/                    app React (Vite + TypeScript)
   telas/                Entrada, BoasVindas, TelaFamilia, TelaDono
   components/           Placa (a plaquinha), Alerta, Ilustracao (desenhos), Historico…
-  lib/                  firebase, api, push, identidade (localStorage), dados (Firestore ao vivo)
+  lib/                  api, push, identidade (localStorage), dados (consulta periódica)
   sw.ts                 service worker: cache offline + push
-functions/src/          Cloud Functions + domínio compartilhado
-tests/rules/            testes das regras do Firestore (emulador)
-scripts/codigos.mjs     cria e troca os códigos de acesso
+worker/src/             Worker: index (HTTP + cron), servico (regras), push (Web Push)
+worker/test/            testes das regras do servidor sobre SQLite em memória
+shared/                 domínio compartilhado
+migrations/             esquema do D1
+scripts/                vapid.mjs (chaves do push), codigos.mjs (links de acesso)
 ```
+
+### Limites do plano gratuito
+
+Folgados para uma família, mas é bom saber:
+- 100 mil requisições por dia à API. Um aparelho com o app aberto o dia inteiro gastaria cerca de 6 mil.
+- 10 ms de CPU por requisição e por execução do cron. Esperar o banco ou a rede não conta.
+- D1: 5 milhões de linhas lidas e 100 mil escritas por dia, 500 MB por banco.
 
 ## Limitações do iPhone
 
@@ -90,27 +95,32 @@ O app é um PWA, não um app nativo. No iPhone isso traz limites:
 
 No Android (Chrome) tudo funciona com o app fechado, com vibração.
 
-## Configurar o Firebase (uma vez)
+## Colocar no ar (uma vez)
 
-1. Crie um projeto em [console.firebase.google.com](https://console.firebase.google.com).
-2. **Mude para o plano Blaze.** As Cloud Functions exigem o Blaze. O uso de uma família fica dentro da cota gratuita, mas crie um alerta de orçamento para não ter surpresa: no [Google Cloud Console](https://console.cloud.google.com/billing), abra **Faturamento > Orçamentos e alertas** e crie um orçamento de US$ 1 com alertas em 50%, 90% e 100%.
-3. Em **Firestore Database**, crie o banco em modo produção, na região **`southamerica-east1` (São Paulo)**. A região não pode ser trocada depois.
-4. Em **Configurações do projeto > Seus apps**, adicione um app **Web** e copie a configuração.
-5. Em **Configurações do projeto > Cloud Messaging > Certificados push da Web**, gere um par de chaves e copie a chave pública (VAPID).
-6. Copie `.env.example` para `.env` e preencha com os valores dos passos 4 e 5.
-7. Troque `SEU-PROJETO-ID` no `.firebaserc` pelo ID do projeto.
-8. Instale as ferramentas e faça o primeiro deploy:
+1. Crie uma conta gratuita em [dash.cloudflare.com](https://dash.cloudflare.com). Não pede cartão.
+2. Instale e faça login:
    ```bash
-   npm install && npm install --prefix functions
-   npx firebase login
-   npm run build
-   npx firebase deploy
+   npm install
+   npx wrangler login
    ```
-   O deploy também aplica as regras, os índices e a política de TTL de 24h do Firestore (campo `expiraEm`, em `firestore.indexes.json`).
-9. Crie a família e os links:
+3. Crie o banco e copie o `database_id` que aparecer para o `wrangler.jsonc`:
    ```bash
-   gcloud auth application-default login   # credenciais para o script
-   npm run codigos -- criar --nome Enzo --url https://SEU-PROJETO.web.app
+   npx wrangler d1 create ta-podendo
+   ```
+4. Gere as chaves do push e guarde as duas num lugar seguro, como um gerenciador de senhas:
+   ```bash
+   npm run vapid
+   ```
+   - Ponha a **pública** no `.env` como `VITE_VAPID_PUBLIC_KEY=…`.
+   - Ponha a **privada** no Worker: `npx wrangler secret put VAPID_PRIVATE_JWK` e cole o JSON quando ele pedir.
+5. Publique:
+   ```bash
+   npm run deploy
+   ```
+   O comando mostra o endereço do app, algo como `https://ta-podendo.SEU-USUARIO.workers.dev`.
+6. Crie a família e os links:
+   ```bash
+   npm run codigos -- criar --nome Enzo --url https://ta-podendo.SEU-USUARIO.workers.dev
    ```
    O script mostra o **link da família**, para mandar para todo mundo, e o **seu link de dono**, que fica só no seu celular.
 
@@ -132,35 +142,37 @@ O link da família também está na sua tela, em **Compartilhar link**.
 ## Desenvolvimento local
 
 ```bash
-npm install && npm install --prefix functions
-cp .env.example .env            # deixe VITE_USAR_EMULADORES=true
-npm --prefix functions run build
-npm run emuladores              # Firestore + Functions + UI em http://localhost:4000
-# em outro terminal:
-FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npm run codigos -- criar --nome Enzo --url http://localhost:5173 --projeto demo-ta-podendo
-npm run dev
+npm install
+npm run vapid                       # chaves só para teste:
+#   pública  -> .env.development.local   (VITE_VAPID_PUBLIC_KEY=…)
+#   privada  -> .dev.vars                (VAPID_PRIVATE_JWK=…)
+npm run dev:api                     # Worker + D1 local em http://localhost:8787
+npm run codigos -- criar --nome Enzo --url http://localhost:5173 --local
+npm run dev                         # app em http://localhost:5173 (encaminha /api para o Worker)
 ```
 
-O push não funciona nos emuladores, mas todo o resto funciona. Abra o link de dono numa janela e o da família em outra (aba anônima) para testar o fluxo.
-
-Os emuladores precisam de Java 11 ou mais novo.
+Abra o link de dono numa janela e o da família em outra (aba anônima) para testar o fluxo. Para rodar o cron na mão: `npx wrangler dev --test-scheduled` e abra `http://localhost:8787/cdn-cgi/handler/scheduled`.
 
 | Comando | O que faz |
 | --- | --- |
 | `npm run dev` | App em modo desenvolvimento |
+| `npm run dev:api` | Worker e D1 locais |
 | `npm run lint` | ESLint |
-| `npm run typecheck` | TypeScript do app e das functions |
-| `npm test` | Testes unitários (app e regras de lembrete) |
-| `npm run test:rules` | Testes das regras do Firestore, no emulador |
+| `npm run typecheck` | TypeScript do app, do service worker e do Worker |
+| `npm test` | Testes do domínio, do app e do servidor (SQLite em memória) |
 | `npm run build` | Build de produção em `dist/` |
+| `npm run deploy` | Build, migrações do D1 e publicação do Worker |
+| `npm run vapid` | Gera chaves de push |
 | `npm run codigos -- …` | Cria e troca códigos (veja abaixo) |
 
 ## CI/CD
 
 Pelo GitHub Actions (`.github/workflows/`):
 
-- **Em cada pull request** (`ci.yml`): lint, tipos, testes unitários, testes das regras no emulador e build. Se tudo passar, publica um **preview** num canal temporário do Firebase Hosting (expira em 7 dias) e comenta o link no PR.
-- **Em cada push na `main`** (`deploy.yml`): roda as mesmas verificações e faz o deploy completo (Hosting, Functions, regras, índices e TTL). O job usa o environment `producao`, então dá para exigir aprovação manual em **Settings > Environments**.
+- **Em cada pull request** (`ci.yml`): lint, tipos, testes, build e uma conferência do Worker sem publicar (`wrangler deploy --dry-run`).
+- **Em cada push na `main`** (`deploy.yml`): roda as mesmas verificações, aplica as migrações do D1 e publica o Worker. O job usa o environment `producao`, então dá para exigir aprovação manual em **Settings > Environments**.
+
+Não há preview por PR: um preview usaria o mesmo banco de produção.
 
 ### Secrets e variáveis do GitHub
 
@@ -168,19 +180,11 @@ Em **Settings > Secrets and variables > Actions**:
 
 | Tipo | Nome | Valor |
 | --- | --- | --- |
-| Secret | `FIREBASE_SERVICE_ACCOUNT` | JSON da conta de serviço (veja abaixo) |
-| Variable | `FIREBASE_PROJECT_ID` | ID do projeto |
-| Variable | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_VAPID_KEY` | Os mesmos valores do `.env`. Eles ficam no navegador de qualquer jeito, então não são secretos. |
+| Secret | `CLOUDFLARE_API_TOKEN` | Token da Cloudflare (veja abaixo) |
+| Variable | `CLOUDFLARE_ACCOUNT_ID` | ID da conta, que aparece em `npx wrangler whoami` |
+| Variable | `VITE_VAPID_PUBLIC_KEY` | A chave pública do push. Ela vai para o navegador, então não é secreta. |
 
-**Conta de serviço:** o jeito mais rápido é rodar `npx firebase init hosting:github`, que cria a conta com as permissões de Hosting e grava o secret. Para o deploy completo, adicione a essa conta, no [IAM do Google Cloud](https://console.cloud.google.com/iam-admin/iam), os papéis:
-- Cloud Functions Admin
-- Cloud Scheduler Admin
-- Service Account User
-- Firebase Rules Admin
-- Cloud Datastore Index Admin
-- Artifact Registry Administrator
-- Cloud Build Editor
-- Service Usage Consumer
+**Token da Cloudflare:** em [dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens), crie um token a partir do modelo **Edit Cloudflare Workers** e adicione a permissão **Account > D1 > Edit**.
 
 ## Trocar os códigos
 
@@ -188,10 +192,10 @@ Se um link vazar:
 
 ```bash
 # Novo link da família. O antigo para de funcionar e o histórico é apagado.
-npm run codigos -- trocar-familia --familia CODIGO_ATUAL --url https://SEU-PROJETO.web.app
+npm run codigos -- trocar-familia --familia CODIGO_ATUAL --url https://ta-podendo.SEU-USUARIO.workers.dev
 
 # Novo link de dono. Os aparelhos de dono antigos param de receber chamadas.
-npm run codigos -- trocar-dono --familia CODIGO --url https://SEU-PROJETO.web.app
+npm run codigos -- trocar-dono --familia CODIGO --url https://ta-podendo.SEU-USUARIO.workers.dev
 ```
 
 Depois de trocar, mande o link novo e abra o seu de novo no iPhone (colar o link no app basta).

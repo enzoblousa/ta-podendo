@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LIMITE_NOME } from "../../functions/src/dominio";
+import { LIMITE_NOME } from "../../shared/dominio";
 import { mensagemDeErro } from "../lib/api";
 
 export function BoasVindas({ nomeDono, onEntrar }: { nomeDono: string; onEntrar: (nome: string) => Promise<void> }) {
